@@ -1,0 +1,47 @@
+name: Build GlassCraft iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ios:
+    runs-on: macos-26
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned Release App
+        run: |
+          xcodebuild \
+            -project GlassCraft.xcodeproj \
+            -scheme GlassCraft \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA for SideStore
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/GlassCraft.app Payload/
+          zip -r9 GlassCraft_1.0.0.ipa Payload/GlassCraft.app
+          ls -lh GlassCraft_1.0.0.ipa
+
+      - name: Upload GlassCraft IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassCraft_1.0.0.ipa
+          path: GlassCraft_1.0.0.ipa
+          retention-days: 30
